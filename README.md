@@ -47,6 +47,8 @@ pedig kiírja, mikor volt az utolsó sikeres szinkron. A következő évi fájlt
 Nem hivatalos projekt, nincs kapcsolatban a VERTIKAL Grouppal vagy a MOHU-val. A naptár az ő adatuk; eltérés esetén az ő
 [oldaluk](https://ugyfelszolgalat-vertikalgroup.hu/hulladeknaptar) a mérvadó.
 
+A kód és a képek [MIT licenc](LICENSE) alatt használhatók; ez a naptár adataira nem vonatkozik.
+
 ## Development
 
 ```bash
