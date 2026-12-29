@@ -37,6 +37,12 @@ orange = mat("orange", "#ff9a2e", 0.4, emit="#ff8a1c", power=0.15 if DAY else 0.
 amber = mat("amber", "#ffab2e", 0.3, emit="#ff9a1c", power=1.5 if DAY else 9)
 head = mat("head", "#fff3d6", 0.2, emit="#ffe3ae", power=2 if DAY else 14)
 tail = mat("tail", "#d8202c", 0.3, emit="#ff2233", power=0.4 if DAY else 4)
+plastic = mat("plastic", "#2b303a", 0.6)
+chrome = mat("chrome", "#dfe4ec", 0.16, 1.0)
+alu = mat("alu", "#c3c9d2", 0.32, 0.85)
+lens = mat("lens", "#0b0e14", 0.06, 0.2, coat=1.0)
+line = mat("line", "#7f8794", 0.7)
+plate = mat("plate", "#f4f5f7", 0.4)
 stone = mat("stone", "#b3b8c2", 0.85, bump=0.3)
 
 ground = mesh("ground", [(-900, 0, -900), (900, 0, -900), (900, 0, 900), (-900, 0, 900)], [(0, 3, 2, 1)], mat("ground", "#131e3b" if DAY else "#232c47", 0.95))
@@ -71,67 +77,222 @@ def arc(x, y, r, a0, a1, n=16):
     return [(x + r * math.cos(math.radians(a0 + (a1 - a0) * i / n)), y + r * math.sin(math.radians(a0 + (a1 - a0) * i / n))) for i in range(n + 1)]
 
 
-# Wheels
+# Wheels: the front rims are domed, the rear ones deep, both with ten bolts and hand holes
 R = 0.53
 WHEELS = [-3.45, 1.35, 2.75]
+TYRE = [(0.3, -0.16), (0.36, -0.175), (R - 0.05, -0.17), (R - 0.008, -0.14)]
+for g in (-0.085, 0, 0.085):  # grooves of the tread
+    TYRE += [(R, g - 0.03), (R, g - 0.01), (R - 0.02, g - 0.008), (R - 0.02, g + 0.008), (R, g + 0.01), (R, g + 0.03)]
+TYRE += [(R - 0.008, 0.14), (R - 0.05, 0.17), (0.45, 0.178), (0.44, 0.172), (0.36, 0.175), (0.325, 0.15), (0.31, 0.12)]
+DOMED = [(0.325, 0.15), (0.318, 0.165), (0.3, 0.165), (0.285, 0.1), (0.25, 0.085), (0.19, 0.15), (0.155, 0.155), (0.15, 0.13), (0.1, 0.13), (0.095, 0.2), (0.075, 0.215), (0, 0.215)]
+DEEP = [(0.325, 0.15), (0.318, 0.165), (0.3, 0.165), (0.285, 0.12), (0.275, 0.0), (0.25, -0.03), (0.19, -0.05), (0.15, -0.05), (0.14, 0.06), (0.12, 0.08), (0, 0.08)]
 for x in WHEELS:
+    front_axle = x < 0
     for s in (1, -1):
         z = s * (SIDE - 0.17)
-        lathe([(0.3, -0.16), (R - 0.05, -0.16), (R, -0.11), (R, 0.11), (R - 0.05, 0.16), (0.33, 0.16), (0.31, 0.12)], x, R, z, rubber)
-        lathe([(0.315, 0.13), (0.29, 0.13), (0.27, 0.03), (0.17, 0.02), (0.14, 0.1), (0.1, 0.13), (0, 0.13)], x, R, z if s > 0 else z - 0.2, steel)
-        if s > 0:
-            for k in range(10):
-                t = 2 * math.pi * k / 10
-                lathe([(0.022, 0.02), (0.022, 0.05), (0, 0.05)], x + 0.215 * math.cos(t), R + 0.215 * math.sin(t), z, dark, 8)
-for x in WHEELS[1:]:
-    prism(arc(x, R, 0.68, 8, 172) + arc(x, R, 0.63, 172, 8), SIDE - 0.42, SIDE + 0.01, dark)
+        lathe(TYRE, x, R, z, rubber, 72)
+        if s < 0:
+            continue
+        lathe(DOMED if front_axle else DEEP, x, R, z, alu, 64)
+        face = 0.118 if front_axle else -0.038
+        for k in range(10):
+            t = 2 * math.pi * (k + 0.5) / 10
+            lathe([(0.026, -0.01), (0.026, 0.006), (0, 0.006)], x + 0.232 * math.cos(t), R + 0.232 * math.sin(t), z + face, black, 14)
+            t = 2 * math.pi * k / 10
+            q = 0.172 if front_axle else 0.17
+            lathe([(0.014, -0.01), (0.014, 0.03), (0, 0.03)], x + q * math.cos(t), R + q * math.sin(t), z + (0.153 if front_axle else -0.05), steel, 8)
+for x in WHEELS[1:]:  # mudguards with a rolled edge
+    prism(arc(x, R, 0.68, 4, 176, 40) + arc(x, R, 0.64, 176, 4, 40), SIDE - 0.42, SIDE + 0.0, plastic)
+    prism(arc(x, R, 0.7, 4, 176, 40) + arc(x, R, 0.655, 176, 4, 40), SIDE - 0.02, SIDE + 0.02, dark, 0.008)
 
-# Chassis, tank, side guards
+# Chassis, tanks, side guards
 box(8.3, 0.22, 0.9, black, -0.2, 0.82, 0)
-box(1.0, 0.5, 0.5, dark, -1.75, 0.66, SIDE - 0.36, bevel=0.05)
-tube([(-0.95, 0.68, SIDE - 0.36), (0.35, 0.68, SIDE - 0.36)], [0.25, 0.25], steel, 32)
-for y in (0.46, 0.84):
-    box(2.9, 0.1, 0.05, shade, -0.85, y, SIDE - 0.02, bevel=0.012)
-for x in (-1.8, 0.1):
-    box(0.07, 0.6, 0.04, shade, x, 0.7, SIDE - 0.06)
+box(7.6, 0.2, 0.08, dark, 0.2, 0.92, SIDE - 0.62)
+box(0.8, 0.5, 0.5, plastic, -1.95, 0.68, SIDE - 0.36, bevel=0.03)  # battery box
+for i in range(5):
+    box(0.7, 0.025, 0.02, dark, -1.95, 0.52 + i * 0.08, SIDE - 0.1, bevel=0.006)
+prism([(-1.35, 0.42), (0.3, 0.42), (0.36, 0.48), (0.36, 0.92), (0.3, 0.98), (-1.35, 0.98), (-1.41, 0.92), (-1.41, 0.48)], SIDE - 0.62, SIDE - 0.1, alu, 0.05)
+for x in (-1.05, 0.0):  # straps of the fuel tank
+    box(0.06, 0.6, 0.02, dark, x, 0.7, SIDE - 0.09, bevel=0.006)
+lathe([(0.06, 0), (0.06, 0.05), (0.045, 0.06), (0, 0.06)], -1.24, 0.86, SIDE - 0.1, black, 20)
+for y in (0.44, 0.82):
+    box(2.8, 0.11, 0.045, alu, -0.92, y, SIDE - 0.02, bevel=0.014)
+for x in (-2.0, -0.52, 0.3):
+    box(0.06, 0.62, 0.04, steel, x, 0.68, SIDE - 0.06, bevel=0.01)
+for x in (-1.4, -0.2):
+    box(0.1, 0.04, 0.02, amber, x, 0.82, SIDE + 0.008, bevel=0.006)
 
-# Cab: a dark lower part with the wheel arch, a white upper part, glass
-X0, X1 = -4.75, -2.6
-prism([(X0 + 0.02, 0.42)] + [(-4.13, 0.42)] + arc(-3.45, R, 0.67, 175, 5) + [(-2.7, 0.55), (-2.7, 1.3), (X0, 1.3)], -SIDE, SIDE, dark, 0.03)
-prism([(X0, 1.32), (X0 - 0.01, 1.75), (X0 + 0.22, 2.95), (X0 + 0.4, 3.2), (X1, 3.28), (X1, 1.1), (-2.75, 1.1), (-2.75, 1.32)], -SIDE + 0.02, SIDE - 0.02, white, 0.07)
+# Cab: one curved shell, described by its front edge and half width at each height. A place on it is (s, y): s runs from
+# the middle of the front (0) to the corner (1), around it (2) and back along the side (3); minus is the far side.
+X1, RC, LEAN = -2.6, 0.3, 0.15
+FX = [(0.3, -4.78), (0.7, -4.86), (1.05, -4.86), (1.8, -4.81), (2.95, -4.5), (3.12, -4.42), (3.24, -4.3), (3.32, -4.12), (3.36, -3.8)]
+FW = [(0.3, 1.2), (0.7, 1.24), (1.9, 1.24), (2.95, 1.18), (3.12, 1.15), (3.24, 1.08), (3.32, 0.97), (3.36, 0.8)]
+TH0 = math.atan(LEAN)
 
 
-def front(y0, y1, z0, z1, material, off=0.012):
-    """A plate on the leaning front of the cab."""
-    def fx(y):
-        return X0 - 0.01 + max(0, y - 1.75) * 0.23 / 1.2 - off
-    mesh("plate", [(fx(y0), y0, z0), (fx(y0), y0, z1), (fx(y1), y1, z1 * 0.96), (fx(y1), y1, z0 * 0.96)], [(0, 1, 2, 3)], material)
+def cab(s, y, off=0.0):
+    a, sg = abs(s), 1 if s >= 0 else -1
+    f, w = (float(np.interp(y, *zip(*k))) for k in (FX, FW))
+    zf = w - RC * (1 - math.sin(TH0))
+    b = LEAN / 2 * zf
+    if a <= 1:
+        x, z, t = f + b * a * a, zf * a, TH0 * a
+    elif a <= 2:
+        t = TH0 + (a - 1) * (math.pi / 2 - TH0)
+        x, z = f + b + RC * (math.cos(TH0) - math.cos(t)), zf + RC * (math.sin(t) - math.sin(TH0))
+    else:
+        xs, t = f + b + RC * math.cos(TH0), math.pi / 2
+        x, z = xs + (a - 2) * (X1 - xs), w
+    return (x - off * math.cos(t), y, sg * (z + off * math.sin(t)))
 
 
-front(1.83, 2.86, -SIDE + 0.13, SIDE - 0.13, glass)
-box(0.4, 0.09, 2.3, dark, X0 + 0.13, 3.02, 0, bevel=0.03)  # sun visor
-box(0.05, 0.5, 1.5, black, X0 - 0.01, 1.47, 0, bevel=0.02)
-for i in range(4):
-    box(0.05, 0.05, 1.36, steel, X0 - 0.03, 1.3 + i * 0.115, 0, bevel=0.012)
-lathe([(0.15, -0.01), (0.15, 0.02), (0.12, 0.03), (0, 0.03)], 0, 0, 0, lime).matrix_world = (
-    Matrix.Translation(v(X0 - 0.05, 1.48, 0)) @ Matrix.Rotation(math.radians(-90), 4, "Z"))
-box(0.16, 0.34, 2.46, dark, X0, 0.62, 0, bevel=0.05)
-for s in (1, -1):
-    box(0.06, 0.18, 0.42, head, X0 - 0.07, 0.72, s * 0.9, bevel=0.025)
-    box(0.05, 0.05, 0.42, orange, X0 - 0.06, 0.9, s * 0.9, bevel=0.01)
-    tube([(X0 + 0.25, 2.95, s * (SIDE - 0.05)), (X0 - 0.05, 2.9, s * (SIDE + 0.2)), (X0 - 0.05, 2.1, s * (SIDE + 0.2))], [0.022] * 3, black, 8)
-    box(0.12, 0.62, 0.26, dark, X0 - 0.05, 2.45, s * (SIDE + 0.2), bevel=0.04)
-S = SIDE - 0.012
-mesh("window", [(-4.42, 2.0, S), (-3.15, 2.0, S), (-3.15, 2.95, S), (-4.2, 2.95, S), (-4.42, 2.35, S)], [(0, 1, 2, 3, 4)], glass)
-for x0, x1, y0, y1 in ((-3.02, -3.0, 1.32, 3.1), (-4.52, -4.5, 1.32, 2.2), (-4.52, -3.0, 1.9, 1.915)):
-    box(x1 - x0, y1 - y0, 0.01, shade, (x0 + x1) / 2, (y0 + y1) / 2, S)
-box(0.24, 0.06, 0.05, dark, -3.22, 1.76, S + 0.02, bevel=0.012)
-box(2.0, 0.05, 0.012, orange, -3.72, 1.4, S)
-for y in (0.62, 0.95):
-    box(0.42, 0.05, 0.1, steel, -4.45, y, SIDE - 0.02, bevel=0.012)
-for z in (-0.75, 0.75):
-    box(0.34, 0.06, 0.2, dark, -3.6, 3.31, z)
-    tube([(-3.6, 3.33, z), (-3.6, 3.36, z), (-3.6, 3.5, z), (-3.6, 3.54, z)], [0.1, 0.1, 0.09, 0.04], amber, 20)
+def at(x, y):
+    """The s of a place on the side."""
+    xs = cab(2, y)[0]
+    return 2 + (x - xs) / (X1 - xs)
+
+
+def finish(o, thick=0.0, bevel=0.0):
+    if thick:
+        m = o.modifiers.new("thick", "SOLIDIFY")
+        m.thickness, m.offset = thick, 0
+    if bevel:
+        m = o.modifiers.new("bevel", "BEVEL")
+        m.width, m.segments = bevel, 3
+    o.modifiers.new("edges", "EDGE_SPLIT").split_angle = math.radians(35)
+    return o
+
+
+def patch(s0, s1, y0, y1, material, off=0.006, thick=0.0, nu=36, nw=8, bevel=0.0):
+    """A plate that follows the cab. The s limits may depend on the height (0..1), the y limits and `off` on the way along."""
+    fn = lambda q, t: q(t) if callable(q) else q
+    p = []
+    for j in range(nw + 1):
+        w = j / nw
+        for i in range(nu + 1):
+            u = i / nu
+            s = fn(s0, w) + (fn(s1, w) - fn(s0, w)) * u
+            y = fn(y0, u) + (fn(y1, u) - fn(y0, u)) * w
+            p.append(cab(s, y, off(w) if callable(off) else off))
+    f = [(j * (nu + 1) + i, j * (nu + 1) + i + 1, (j + 1) * (nu + 1) + i + 1, (j + 1) * (nu + 1) + i) for j in range(nw) for i in range(nu)]
+    return finish(mesh("patch", p, f, material, smooth=True), thick, bevel)
+
+
+def rounded(poly, r, n=6):
+    """The polygon with its corners rounded."""
+    out = []
+    for i, q in enumerate(poly):
+        q, a, b = Vector(q), Vector(poly[i - 1]), Vector(poly[(i + 1) % len(poly)])
+        p0, p1 = q + (a - q).normalized() * r, q + (b - q).normalized() * r
+        out += [tuple(p0 * (1 - t) ** 2 + q * 2 * t * (1 - t) + p1 * t * t) for t in (k / n for k in range(n + 1))]
+    return out
+
+
+def panel(poly, r, material, off):
+    """A flat shape (x, y) on the near side of the cab."""
+    p = [cab(at(x, y), y, off) for x, y in rounded(poly, r)]
+    return mesh("panel", p, [tuple(range(len(p)))], material)
+
+
+def shell(y0, y1, material, back=3.0, ny=40):
+    ss = [i / 12 for i in range(12)] + [1 + i / 14 for i in range(14)] + [2, back]
+    ss = [-q for q in reversed(ss[1:])] + ss
+    p, n = [], len(ss)
+    for j in range(ny + 1):
+        p += [cab(q, y0 + (y1 - y0) * j / ny) for q in ss]
+    f = [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(ny) for i in range(n)]
+    f += [tuple(range(n)), tuple(range(ny * n, (ny + 1) * n))]
+    return finish(mesh("shell", p, f, material, smooth=True))
+
+
+shell(1.12, 3.36, white, ny=90)
+shell(0.34, 0.6, plastic, 2.08, 12)  # bumper: dark below, white above with a dark middle
+shell(0.605, 1.1, white, 2.08, 20)
+patch(lambda w: -0.8 - 0.16 * w, lambda w: 0.8 + 0.16 * w, 0.6, 1.0, plastic, 0.01, nu=40)
+prism([(-4.5, 0.4), (-4.13, 0.4)] + arc(-3.45, R, 0.67, 178, 4, 40) + [(-2.7, 0.55), (-2.62, 0.62), (-2.62, 1.16), (-4.5, 1.16)], -SIDE + 0.03, SIDE - 0.03, plastic, 0.02)
+prism(arc(-3.45, R, 0.735, 172, 6, 40) + arc(-3.45, R, 0.665, 6, 172, 40), SIDE - 0.08, SIDE + 0.025, dark, 0.012)
+
+# Windscreen with its dark frame, visor and wipers
+patch(-1.62, 1.62, 1.83, 2.98, black, 0.004, nu=60)
+patch(-1.5, 1.5, 1.93, 2.86, glass, 0.012, nu=60)
+patch(-1.45, 1.45, 2.84, 3.04, lens, lambda w: 0.17 - 0.13 * w, 0.02, nu=60)
+for s in (-0.62, 0.0, 0.62):
+    pts = [cab(s + d, y, 0.035) for d, y in ((0, 1.9), (0.24, 2.08), (0.5, 2.24))]
+    tube(pts, [0.012, 0.01, 0.008], black, 8)
+for s in (-0.9, -0.3, 0.3, 0.9):  # marker lights above it
+    box(0.05, 0.035, 0.12, amber, *cab(s, 3.13, 0.01), bevel=0.012)
+
+# Grille: it widens towards the bumper, bright-edged slats and a plain round badge
+wide = lambda y: 0.98 - 0.2 * (y - 1.0) / 0.75
+patch(lambda w: -wide(1.0 + 0.75 * w) - 0.03, lambda w: wide(1.0 + 0.75 * w) + 0.03, 1.0, 1.76, black, 0.012)
+for i in range(5):
+    y = 1.05 + i * 0.128
+    q = wide(y + 0.04)
+    patch(-q, q, y, y + 0.082, plastic, lambda w: 0.075 - 0.04 * w, 0.02, bevel=0.005)
+    patch(-q, q, y + 0.004, y + 0.02, chrome, 0.09, 0.012)
+badge = Matrix.Translation(v(*cab(0, 1.47, 0.1))) @ Matrix.Rotation(math.radians(-90), 4, "Z")
+lathe([(0.15, -0.03), (0.15, 0.01), (0.138, 0.022), (0.124, 0.01), (0.12, -0.005), (0, -0.005)], 0, 0, 0, chrome).matrix_world = badge
+for k in range(3):  # our three arrows, small
+    a = math.radians(90 + 120 * k)
+    q = [(r * math.cos(a + d), r * math.sin(a + d), 0.004) for r, d in ((0.1, 0), (0.1, -1.2), (0.055, -1.75), (0.055, -1.2), (0.055, 0))]
+    mesh("mark", q, [(0, 1, 2, 3, 4)], lime).matrix_world = badge
+patch(-1.75, 1.75, 1.775, 1.79, line, 0.004)  # edge of the front flap
+
+# Bumper: intake, number plate, fog lights and swept headlights that reach around the corner
+patch(-0.72, 0.72, 0.42, 0.6, black, 0.008)
+for y in (0.47, 0.53):
+    patch(-0.7, 0.7, y, y + 0.018, plastic, 0.02, 0.012)
+patch(-0.28, 0.28, 0.72, 0.83, plate, 0.02, 0.012)
+patch(-1.9, 1.9, 0.36, 0.385, dark, 0.02, 0.03)
+for g in (1, -1):
+    lo, hi = lambda u: 0.67 + 0.06 * u, lambda u: 0.92 + 0.14 * u ** 1.4
+    a, b = (0.98, 1.88) if g > 0 else (-0.98, -1.88)
+    patch(a, b, lo, hi, lens, 0.012, 0.02)
+    patch(a * 1.02, b * 0.985, lambda u: hi(u) - 0.045, lambda u: hi(u) - 0.02, head, 0.026, 0.008)  # daylight strip
+    patch(b * 0.99, b * 0.95, lambda u: 0.75, lambda u: 1.0, head, 0.026, 0.008, nu=6)
+    for s, r in ((1.14, 0.062), (1.4, 0.055)):
+        c = cab(g * s, 0.795, 0.02)
+        d = Vector(cab(g * s, 0.795, 1.0)) - Vector(cab(g * s, 0.795, 0))
+        for rr, zz, m in ((r + 0.012, 0.0, chrome), (r, 0.014, head)):
+            o = lathe([(rr, -0.02), (rr, 0), (rr * 0.8, 0.012), (rr * 0.45, 0.02), (0, 0.023)], 0, 0, 0, m, 28)
+            o.matrix_world = Matrix.Translation(v(*c)) @ v(*d).to_track_quat("-Y", "Z").to_matrix().to_4x4() @ Matrix.Translation((0, -zz, 0))
+    patch(a * 1.05, b * 0.9, 0.44, 0.53, lens, 0.01, 0.012)
+    patch(a * 1.1, a * 1.3, 0.455, 0.515, head, 0.02, 0.008, nu=8)
+    patch(b * 0.9, b * 0.99, 0.625, 0.655, orange, 0.016, 0.01, nu=8)
+    # Wind deflector on the corner and the mirrors
+    patch(g * 1.66, g * 1.9, 1.22, 1.72, plastic, 0.03, 0.02, nu=8)
+    zz = g * (SIDE + 0.19)
+    tube([(-4.34, 2.9, g * 1.17), (-4.55, 2.92, zz * 0.95), (-4.6, 2.86, zz)], [0.03, 0.028, 0.028], black, 10)
+    tube([(-4.4, 1.98, g * 1.22), (-4.56, 1.98, zz * 0.96), (-4.6, 2.06, zz)], [0.026] * 3, black, 10)
+    box(0.15, 0.56, 0.27, plastic, -4.61, 2.55, zz, bevel=0.055)
+    box(0.14, 0.24, 0.26, plastic, -4.61, 2.12, zz, bevel=0.05)
+    box(0.012, 0.03, 0.12, amber, -4.69, 2.33, zz, bevel=0.005)
+tube([cab(1.35, 2.95, 0.02), cab(1.3, 2.93, 0.26), cab(1.25, 2.86, 0.3)], [0.018] * 3, black, 8)
+box(0.13, 0.12, 0.24, plastic, *cab(1.25, 2.8, 0.32), bevel=0.04)
+
+# Doors: window with a lower front corner, seams, handle, steps
+WIN = [(-4.36, 2.02), (-4.02, 1.94), (-3.12, 1.94), (-3.12, 2.95), (-4.03, 2.95), (-4.3, 2.4)]
+panel([(-4.42, 1.96), (-4.02, 1.88), (-3.06, 1.88), (-3.06, 3.01), (-4.07, 3.01), (-4.36, 2.42)], 0.08, black, 0.004)
+panel(WIN, 0.06, glass, 0.01)
+box(0.022, 1.0, 0.01, black, -3.93, 2.44, cab(at(-3.93, 2.4), 2.4)[2] + 0.014)
+for x0, x1, y0, y1 in ((-3.0, -2.986, 1.14, 3.12), (-4.44, -4.426, 1.14, 1.95), (-4.44, -2.99, 1.14, 1.154), (-4.44, -3.05, 1.74, 1.748)):
+    panel([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], 0.001, line, 0.004)
+panel([(-3.36, 1.58), (-3.08, 1.58), (-3.08, 1.7), (-3.36, 1.7)], 0.04, dark, 0.005)
+box(0.24, 0.035, 0.035, plastic, -3.22, 1.655, 1.262, bevel=0.012)
+panel([(-4.42, 1.24), (-2.62, 1.24), (-2.62, 1.29), (-4.42, 1.29)], 0.004, orange, 0.007)
+for y in (0.52, 0.8):
+    box(0.27, 0.17, 0.02, black, -4.33, y + 0.06, SIDE - 0.035, bevel=0.008)
+    box(0.27, 0.035, 0.09, alu, -4.33, y, SIDE - 0.045, bevel=0.01)
+box(0.018, 0.75, 0.03, chrome, -2.93, 2.3, 1.235, bevel=0.007)  # grab rail
+box(0.06, 0.03, 0.02, amber, -2.72, 1.42, 1.25, bevel=0.006)
+
+# Roof: a light bar, horns and a hatch
+box(0.7, 0.05, 0.75, shade, -3.4, 3.37, 0, bevel=0.03)
+box(0.2, 0.06, 1.7, dark, -3.75, 3.39, 0, bevel=0.025)
+for z in (-0.68, 0.68):
+    lathe([(0.1, 0), (0.1, 0.13), (0.08, 0.17), (0, 0.18)], 0, 0, 0, amber, 28).matrix_world = Matrix.Translation(v(-3.75, 3.41, z)) @ Matrix.Rotation(math.radians(90), 4, "X")
+for z in (0.12, 0.3):
+    tube([(-3.55, 3.47, z), (-3.95, 3.47, z), (-4.05, 3.47, z)], [0.02, 0.028, 0.06], chrome, 16)
 
 # The body with a sunk side panel in a frame
 B0, B1, BY0, BY1 = -2.3, 2.45, 1.08, 3.5
@@ -155,6 +316,21 @@ for k in range(3):
         mesh("arrow", [(x, y, P) for x, y in q], [(3, 2, 1, 0)], lime)
     mesh("arrow", [(x, y, P) for x, y in tip], [(2, 1, 0)], lime)
 
+# Between the cab and the body: air intake, lifting cylinder and pipes; seams, reflectors and a ladder on the body
+tube([(-2.48, 1.0, SIDE - 0.3), (-2.48, 3.1, SIDE - 0.3)], [0.1, 0.1], plastic, 20)
+box(0.2, 0.4, 0.3, plastic, -2.48, 3.12, SIDE - 0.3, bevel=0.03)
+for i in range(4):
+    box(0.21, 0.025, 0.24, black, -2.48, 3.0 + i * 0.075, SIDE - 0.27)
+for y in (1.62, 1.72):
+    tube([(B0 - 0.28, y, SIDE - 0.5), (B0 - 0.05, y + 0.1, SIDE - 0.3)], [0.018, 0.018], black, 8)
+for x in (-1.55, -0.7, 0.95, 1.8):  # reflectors in the lower frame
+    box(0.13, 0.035, 0.012, amber if x < 0 else orange, x, BY0 + 0.155, SIDE + 0.003, bevel=0.004)
+for i in range(9):  # rivets of the frame
+    for y in (BY0 + 0.15, BY1 - 0.09):
+        if abs(y - BY1) < 0.2 or i % 2:
+            lathe([(0.013, 0), (0.01, 0.008), (0, 0.01)], B0 + 0.3 + i * 0.5, y, SIDE + 0.0, line, 8)
+tube([(B0 + 0.1, BY1 + 0.03, SIDE - 0.12), (B1 - 0.1, BY1 + 0.03, SIDE - 0.12)], [0.022, 0.022], steel, 10)
+
 # The loader at the back with its ram, lights and the arm that lifts the bins
 prism([(2.92, 1.08), (3.2, 0.72), (4.1, 0.72), (4.5, 1.2), (4.5, 1.75), (3.75, 3.35), (3.5, 3.55), (2.55, 3.55)], -SIDE + 0.03, SIDE - 0.03, white, 0.05)
 prism([(3.1, 1.12), (4.3, 1.12), (4.3, 1.18), (3.08, 1.18)], SIDE - 0.03, SIDE - 0.018, orange)
@@ -170,6 +346,25 @@ for s in (1, -1):
 box(0.1, 0.35, 1.9, steel, 4.78, 1.08, 0, bevel=0.03)
 box(0.14, 0.14, 0.14, amber, 3.4, 3.62, SIDE - 0.3, bevel=0.03)
 
+# More of the loader: ribs, hoses, a hatch, an emergency button, a foot plate for the crew
+Z1 = SIDE - 0.03
+for x, y0, y1 in ((3.95, 1.3, 2.55), (4.22, 1.3, 2.05)):
+    prism([(x, y0), (x + 0.055, y0), (x + 0.055, y1 - 0.12), (x, y1)], Z1 - 0.01, Z1 + 0.035, white, 0.012)
+for k, d in enumerate((0.0, 0.05)):
+    tube([(2.62, 3.3 - d, Z1 + 0.05), (2.95, 3.12 - d, Z1 + 0.1), (3.2, 2.6 - d, Z1 + 0.13), (3.5, 2.25 - d, Z1 + 0.1), (3.86, 1.9 - d, Z1 + 0.05)], [0.014] * 5, black, 8)
+box(0.44, 0.36, 0.012, white, 3.45, 2.8, Z1 + 0.03, bevel=0.01)
+box(0.07, 0.03, 0.02, dark, 3.62, 2.8, Z1 + 0.045, bevel=0.006)
+box(0.2, 0.26, 0.05, plastic, 3.72, 1.38, Z1 + 0.02, bevel=0.015)
+for y, m in ((1.45, tail), (1.37, lime), (1.3, black)):
+    lathe([(0.026, 0), (0.026, 0.025), (0, 0.03)], 3.72, y, Z1 + 0.045, m, 16)
+for x0 in (3.2, 3.5, 3.8):  # slanted warning stripes along the bottom
+    prism([(x0, 0.78), (x0 + 0.14, 0.78), (x0 + 0.26, 0.98), (x0 + 0.12, 0.98)], Z1 - 0.005, Z1 + 0.006, orange)
+box(0.36, 0.035, 0.42, alu, 4.55, 0.5, SIDE - 0.35, bevel=0.01)
+for z in (SIDE - 0.54, SIDE - 0.16):
+    tube([(4.4, 0.52, z), (4.4, 0.95, z)], [0.018, 0.018], steel, 8)
+tube([(4.42, 1.35, SIDE + 0.03), (4.5, 1.4, SIDE + 0.07), (4.36, 2.0, SIDE + 0.07), (4.28, 2.05, SIDE + 0.0)], [0.016] * 4, chrome, 10)
+box(0.05, 0.42, 0.55, rubber, 3.4, 0.42, SIDE - 0.3)  # mud flap
+
 # The pavement in front, green behind
 KERB = 0.14
 box(8.4, KERB, 1.9, stone, 1.9, KERB / 2, 3.55, bevel=0.02)
@@ -182,27 +377,68 @@ bush(7.2, -0.9, 0.4, 4, 7000)
 
 # What is put out: a bin of each kind and a Christmas tree, a little larger than life
 SLOTS = {"vegyes": 0.05, "szelektiv": 1.45, "zold": 2.85, "fenyo": 4.35}
-BINS = {"vegyes": ("#59606d", "#3c424d"), "szelektiv": ("#f3c60f", "#d9ab00"), "zold": ("#4f9a37", "#3b7a29")}
+BINS = {"vegyes": ("#292b30", "#33363d"), "szelektiv": ("#e3c21c", "#ebcb28"), "zold": ("#416a38", "#4a7840")}
 BZ = 3.55
+sticker = mat("sticker", "#e0221b", 0.35, coat=0.3)
+letters = mat("letters", "#ffffff", 0.4)
+
+
+def ring(w, d, r, y, x, z, n=7):
+    """A rounded rectangle lying at the height y."""
+    p = []
+    for cx, cz, a0 in ((w - r, d - r, 0), (-w + r, d - r, 90), (-w + r, -d + r, 180), (w - r, -d + r, 270)):
+        for i in range(n + 1):
+            t = math.radians(a0 + 90 * i / n)
+            p.append((x + cx + r * math.cos(t), y, z + cz + r * math.sin(t)))
+    return p
+
+
+def loft(rings, material, parent):
+    n, p = len(rings[0]), [q for g in rings for q in g]
+    f = [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(len(rings) - 1) for i in range(n)]
+    f += [tuple(range(n)), tuple(range(len(p) - n, len(p)))]
+    return finish(mesh("loft", p, f, material, parent, smooth=True))
 
 
 def wheelie(x, body, lid):
     e = bpy.data.objects.new("bin", None)
     ROOT.objects.link(e)
-    b, c = mat("bin", body, 0.5), mat("lid", lid, 0.45)
-    y0, y1, w0, w1, d0, d1 = KERB + 0.06, KERB + 1.26, 0.3, 0.39, 0.3, 0.42
-    p = [(x + i * w, y, BZ + k * d) for y, w, d in ((y0, w0, d0), (y1, w1, d1)) for i, k in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-    mesh("body", p, [(0, 1, 2, 3), (7, 6, 5, 4)] + [(i, i + 4, (i + 1) % 4 + 4, (i + 1) % 4) for i in range(4)], b, e, bevel=0.05)
-    box(0.86, 0.09, 0.92, b, x, y1 - 0.02, BZ, e, bevel=0.03)
-    box(0.9, 0.1, 0.96, c, x, y1 + 0.075, BZ, e, bevel=0.045)
-    box(0.7, 0.07, 0.72, c, x, y1 + 0.14, BZ, e, bevel=0.03)
-    for i in (-0.18, 0, 0.18):  # ribs on the front
-        r = box(0.05, 0.75, 0.03, b, x + i, y0 + 0.62, BZ + 0.375, e, bevel=0.012)
-        r.parent = e
-    tube([(x - 0.3, y1 + 0.05, BZ - 0.56), (x + 0.3, y1 + 0.05, BZ - 0.56)], [0.035, 0.035], c, 10).parent = e
+    b, c = mat("bin", body, 0.42), mat("lid", lid, 0.38)
+    y0, H, W0, W1, D0, D1 = KERB + 0.03, 1.27, 0.282, 0.328, 0.3, 0.362
+    side = lambda t: (W0 + (W1 - W0) * t, D0 + (D1 - D0) * t)
+    loft([ring(W0 - 0.03, D0 - 0.03, 0.07, y0, x, BZ), ring(W0 - 0.006, D0 - 0.006, 0.08, y0 + 0.02, x, BZ)]
+         + [ring(*side(t), 0.085, y0 + H * t, x, BZ) for t in (0.045, 0.3, 0.6, 0.86, 1)], b, e)
+    y1 = y0 + H
+    # The collar the lorry lifts it by, on gussets, then the lid: a rim, a step and a raised middle with a grip
+    loft([ring(0.335, 0.37, 0.07, y1 - 0.12, x, BZ), ring(0.38, 0.414, 0.05, y1 - 0.045, x, BZ), ring(0.38, 0.414, 0.05, y1, x, BZ)], b, e)
+    for i in (-0.24, -0.08, 0.08, 0.24):
+        box(0.016, 0.11, 0.05, b, x + i, y1 - 0.1, BZ + 0.38, e, bevel=0.005)
+    loft([ring(0.4, 0.434, 0.05, y1 + 0.004, x, BZ), ring(0.404, 0.438, 0.05, y1 + 0.05, x, BZ), ring(0.394, 0.428, 0.05, y1 + 0.066, x, BZ)], c, e)
+    loft([ring(0.355, 0.39, 0.08, y1 + 0.06, x, BZ), ring(0.345, 0.38, 0.09, y1 + 0.115, x, BZ), ring(0.318, 0.352, 0.1, y1 + 0.14, x, BZ), ring(0.25, 0.285, 0.12, y1 + 0.155, x, BZ)], c, e)
+    loft([ring(0.24, 0.12, 0.05, y1 + 0.14, x, BZ + 0.16), ring(0.21, 0.09, 0.05, y1 + 0.185, x, BZ + 0.16)], c, e)
+    for i in (-0.25, 0.25):
+        box(0.1, 0.07, 0.1, c, x + i, y1 + 0.13, BZ - 0.37, e, bevel=0.015)
+    tube([(x - 0.29, y1 + 0.06, BZ - 0.5), (x + 0.29, y1 + 0.06, BZ - 0.5)], [0.028, 0.028], c, 12).parent = e
+    tube([(x - 0.32, KERB + 0.13, BZ - 0.31), (x + 0.32, KERB + 0.13, BZ - 0.31)], [0.02, 0.02], steel, 10).parent = e
     for i in (-1, 1):
-        o = tube([(x + i * 0.3, KERB + 0.15, BZ - 0.33), (x + i * 0.42, KERB + 0.15, BZ - 0.33)], [0.15, 0.15], rubber, 24)
-        o.parent = e
+        o = lathe([(0.0, -0.035), (0.11, -0.035), (0.135, -0.025), (0.135, 0.025), (0.11, 0.035), (0.09, 0.02), (0.05, 0.02), (0.04, 0.035), (0, 0.035)], 0, 0, 0, rubber, 36, e)
+        o.matrix_world = Matrix.Translation(v(x + i * 0.35, KERB + 0.135, BZ - 0.31)) @ Matrix.Rotation(math.radians(90), 4, "Z")
+    # The red sticker, leaning with the front
+    t = 0.76
+    place = Matrix.Translation(v(x, y0 + H * t, BZ + side(t)[1] + 0.002)) @ Matrix.Rotation(math.radians(90) + math.atan((D1 - D0) / H), 4, "X")
+    q = [(-0.155, -0.045), (0.155, -0.045), (0.155, 0.045), (-0.155, 0.045)]
+    me = bpy.data.meshes.new("sticker")
+    me.from_pydata([(a, d, 0.002) for a, d in q], [], [(0, 1, 2, 3)])
+    me.materials.append(sticker)
+    o = bpy.data.objects.new("sticker", me)
+    t = bpy.data.curves.new("sulo", "FONT")
+    t.body, t.size, t.align_x, t.align_y, t.offset, t.extrude, t.space_character = "SULO", 0.086, "CENTER", "CENTER", 0.0032, 0.001, 1.12
+    t.materials.append(letters)
+    w = bpy.data.objects.new("sulo", t)
+    for k, d in ((o, 0), (w, 0.005)):
+        ROOT.objects.link(k)
+        k.parent = e
+        k.matrix_world = place @ Matrix.Translation((0, 0, d))
     return e
 
 
