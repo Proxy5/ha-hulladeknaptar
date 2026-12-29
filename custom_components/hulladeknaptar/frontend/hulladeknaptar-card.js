@@ -33,6 +33,7 @@ const TEXT = {
     auto: "A témához igazodik",
     day: "Nappali",
     night: "Éjszakai",
+    sun: "Napkelte és napnyugta szerint",
   },
   en: {
     next: "Next collection",
@@ -54,6 +55,7 @@ const TEXT = {
     auto: "Follow the theme",
     day: "Day",
     night: "Night",
+    sun: "By sunrise and sunset",
   },
 };
 
@@ -68,7 +70,7 @@ const el = (tag, className, content) => {
 };
 
 const STYLE = `
-  :host { display: block; }
+  :host { display: block; color: var(--primary-text-color); }
   ha-card { padding: 16px; cursor: pointer; overflow: hidden; height: 100%; box-sizing: border-box; }
   ha-card:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
   .picture { position: relative; aspect-ratio: 700 / 392; max-width: 560px; margin: 0 auto 8px;
@@ -96,6 +98,12 @@ const STYLE = `
   .message { color: var(--secondary-text-color); }
 `;
 
+// Whether the text of the theme is light. The theme of the view may differ from the user's light or dark mode
+const isDark = (node, fallback) => {
+  const rgb = getComputedStyle(node).color.match(/^rgba?\((\d+), (\d+), (\d+)/);
+  return rgb ? 0.299 * rgb[1] + 0.587 * rgb[2] + 0.114 * rgb[3] > 140 : fallback;
+};
+
 class HulladeknaptarCard extends HTMLElement {
   static getStubConfig(hass) {
     const entity = Object.keys(hass.states).find(
@@ -119,7 +127,7 @@ class HulladeknaptarCard extends HTMLElement {
         {
           name: "picture_mode",
           default: "auto",
-          selector: { select: { mode: "dropdown", options: ["auto", "day", "night"].map((value) => ({ value, label: t[value] })) } },
+          selector: { select: { mode: "dropdown", options: ["auto", "sun", "day", "night"].map((value) => ({ value, label: t[value] })) } },
         },
       ],
       computeLabel: (field) => labels[field.name],
@@ -132,6 +140,12 @@ class HulladeknaptarCard extends HTMLElement {
     this._config = { show_picture: true, show_list: true, picture_mode: "auto", ...config };
     this._drawn = undefined;
     this._draw();
+  }
+
+  connectedCallback() {
+    this._draw();
+    // The view may get its theme only after its cards
+    requestAnimationFrame(() => this._draw());
   }
 
   set hass(hass) {
@@ -150,9 +164,11 @@ class HulladeknaptarCard extends HTMLElement {
   _draw() {
     if (!this._hass || !this._config) return;
     const state = this._hass.states[this._config.entity];
-    const dark = Boolean(this._hass.themes?.darkMode);
+    const dark = isDark(this, Boolean(this._hass.themes?.darkMode));
     const language = this._hass.locale?.language ?? this._hass.language;
-    const drawn = [state, dark, language];
+    const sun = this._hass.states["sun.sun"]?.state === "below_horizon" ? "night" : "day";
+    const mode = { auto: dark ? "night" : "day", sun }[this._config.picture_mode] ?? this._config.picture_mode;
+    const drawn = [state, dark, language, mode];
     if (this._drawn?.every((value, i) => value === drawn[i])) return;
     this._drawn = drawn;
 
@@ -179,7 +195,6 @@ class HulladeknaptarCard extends HTMLElement {
     const tone = dark ? "dark" : "light";
     const names = text(language);
     if (this._config.show_picture) {
-      const mode = this._config.picture_mode === "auto" ? (dark ? "night" : "day") : this._config.picture_mode;
       const picture = el("div", "picture");
       for (const part of ["auto", ...LAYERS.filter((kind) => kinds.includes(kind))]) {
         const img = document.createElement("img");

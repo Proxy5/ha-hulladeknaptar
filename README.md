@@ -12,7 +12,9 @@ Sződ, Sződliget, Törökbálint, Vác, Vácduka, Vácegres, Váchartyán, Vác
 
 ## Telepítés
 
-1. HACS → ⋮ → *Egyéni tárolók* → add hozzá ennek a repónak a címét *Integráció* típussal, majd töltsd le.
+1. HACS → ⋮ → *Egyéni tárolók* → add hozzá ennek a repónak a címét *Integráció* típussal, majd töltsd le. Újabb Home
+   Assistantban a HACS helyén a beépített *Marketplace* van: ott ugyanígy működik, de egyéni tárolóhoz előbb a GitHubot
+   is csatlakoztatni kell.
 2. Indítsd újra a Home Assistantot.
 3. *Beállítások → Eszközök és szolgáltatások → Integráció hozzáadása → Hulladéknaptár.* Válaszd ki a települést (Gödöllőn,
    Őrbottyánban, Törökbálinton, Vácon és Veresegyházon az utcát is), majd az emlékeztetőket.
@@ -33,7 +35,7 @@ type: custom:hulladeknaptar-card
 entity: sensor.hulladek_erdokertes_kovetkezo_szallitas
 show_picture: true # kép
 show_list: true # fajtánkénti napok
-picture_mode: auto # auto | day | night
+picture_mode: auto # auto (a témához igazodik) | sun (napállás szerint) | day | night
 ```
 
 ## Ha a forrás nem érhető el
