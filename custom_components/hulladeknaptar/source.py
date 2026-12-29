@@ -1,0 +1,117 @@
+"""The provider's files and our copy of them on the disk, shared by all the places."""
+
+from __future__ import annotations
+
+import asyncio
+from datetime import datetime, timedelta
+from http import HTTPStatus
+from typing import Any
+
+from aiohttp import ClientError, ClientTimeout
+
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
+from homeassistant.util.hass_dict import HassKey
+
+from .const import DOMAIN, LOGGER, URL
+from .schedule import InvalidFile, YearFile
+
+KEY: HassKey[Source] = HassKey(DOMAIN)
+# Places that refresh together share one check
+SHARED = timedelta(minutes=1)
+
+
+class Source:
+    """Checks the files and keeps the last good copy of each, so they stay usable when the provider's site is not."""
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        """Start without the copy; it is read at the first use."""
+        self._hass = hass
+        self._store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.source")
+        self._lock = asyncio.Lock()
+        self._loaded = False
+        self._saved: dict[str, dict[str, Any]] = {}  # year: the file and its validators
+        self._checked: datetime | None = None
+        self.files: dict[int, YearFile] = {}
+        self.last_sync: datetime | None = None
+        self.available = True
+
+    async def async_check(self) -> None:
+        """See if there is anything new. Never fails: `available` tells whether the site answered well."""
+        async with self._lock:
+            await self._load()
+            now = dt_util.utcnow()
+            if self._checked and now - self._checked < SHARED:
+                return
+            today = dt_util.now().date()
+            for year in [y for y in self.files if y < today.year]:
+                del self.files[year], self._saved[str(year)]
+            years = [today.year] + ([today.year + 1] if today.month == 12 else [])
+            found, errors = 0, []
+            for year in years:
+                try:
+                    found += await self._check_year(year)
+                except (ClientError, TimeoutError, ValueError, InvalidFile) as err:
+                    errors.append(f"{year}: {err or type(err).__name__}")
+            available = found > 0 and not errors
+            if self.available and not available:
+                LOGGER.warning("The calendar is not available, using the saved copy: %s", "; ".join(errors) or "no file")
+            self.available = available
+            if available:
+                self.last_sync = now
+            self._checked = now
+            await self._store.async_save(
+                {"last_sync": self.last_sync.isoformat() if self.last_sync else None, "files": self._saved}
+            )
+
+    async def _load(self) -> None:
+        if self._loaded:
+            return
+        self._loaded = True
+        if not (saved := await self._store.async_load()):
+            return
+        if saved["last_sync"]:
+            self.last_sync = dt_util.parse_datetime(saved["last_sync"])
+        for year, item in saved["files"].items():
+            try:
+                self.files[int(year)] = YearFile(item["data"], int(year))
+            except InvalidFile as err:  # written by a version that read it differently: download it again
+                LOGGER.warning("The saved copy of %s is not usable: %s", year, err)
+            else:
+                self._saved[year] = item
+
+    async def _check_year(self, year: int) -> bool:
+        """Get the file if it changed. False when there is none and never was, as for next year's until it is published."""
+        saved = self._saved.get(str(year))
+        headers = {}
+        if saved and saved["etag"]:
+            headers["If-None-Match"] = saved["etag"]
+        if saved and saved["last_modified"]:
+            headers["If-Modified-Since"] = saved["last_modified"]
+        session = async_get_clientsession(self._hass)
+        async with session.get(URL.format(year=year), headers=headers, timeout=ClientTimeout(total=30)) as response:
+            if response.status == HTTPStatus.NOT_MODIFIED and saved:
+                return True
+            if response.status == HTTPStatus.NOT_FOUND and not saved:
+                return False
+            response.raise_for_status()
+            data = await response.json(content_type=None)
+            etag, modified = response.headers.get("ETag"), response.headers.get("Last-Modified")
+        file = YearFile(data, year)  # raises before the good copy is replaced
+        if saved and saved["data"] != data:
+            LOGGER.info("The calendar of %s changed", year)
+        self.files[year] = file
+        self._saved[str(year)] = {"etag": etag, "last_modified": modified, "data": data}
+        return True
+
+    async def async_remove(self) -> None:
+        """Delete the copy."""
+        await self._store.async_remove()
+
+
+@callback
+def async_get_source(hass: HomeAssistant) -> Source:
+    """The one source of this Home Assistant."""
+    return hass.data.setdefault(KEY, Source(hass))

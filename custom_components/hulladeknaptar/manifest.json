@@ -1,0 +1,13 @@
+{
+  "domain": "hulladeknaptar",
+  "name": "Hulladéknaptár",
+  "after_dependencies": ["notify"],
+  "codeowners": ["@tamasmarton"],
+  "config_flow": true,
+  "dependencies": ["frontend", "http"],
+  "documentation": "https://github.com/tamasmarton/ha-hulladeknaptar",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/tamasmarton/ha-hulladeknaptar/issues",
+  "version": "0.1.0"
+}

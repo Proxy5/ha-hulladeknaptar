@@ -1,0 +1,99 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Town",
+        "description": "Choose from the towns in [the calendar of VERTIKAL Group]({page}).",
+        "data": {
+          "town": "Town"
+        }
+      },
+      "street": {
+        "title": "Street",
+        "description": "{town} has several districts, so the days depend on the street.",
+        "data": {
+          "street": "Street"
+        }
+      },
+      "district": {
+        "title": "District",
+        "description": "{street} belongs to more than one district. Which one is yours?",
+        "data": {
+          "district": "District"
+        }
+      },
+      "reminders": {
+        "title": "Reminders",
+        "description": "The bin has to be out by 5:00 on the day of the collection.",
+        "data": {
+          "evening": "Remind on the evening before",
+          "evening_time": "Time in the evening",
+          "morning": "Remind on the morning of the collection",
+          "morning_time": "Time in the morning",
+          "targets": "Devices to notify"
+        },
+        "data_description": {
+          "targets": "For example your phone with the Home Assistant app. Without one the notification is shown in Home Assistant."
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "This place is already set up.",
+      "cannot_connect": "The calendar cannot be downloaded now. Try again later."
+    },
+    "error": {
+      "not_in_list": "Choose from the list."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Reminders",
+        "description": "The bin has to be out by 5:00 on the day of the collection.",
+        "data": {
+          "evening": "Remind on the evening before",
+          "evening_time": "Time in the evening",
+          "morning": "Remind on the morning of the collection",
+          "morning_time": "Time in the morning",
+          "targets": "Devices to notify"
+        },
+        "data_description": {
+          "targets": "For example your phone with the Home Assistant app. Without one the notification is shown in Home Assistant."
+        }
+      }
+    }
+  },
+  "entity": {
+    "calendar": {
+      "collections": {
+        "name": "Collections"
+      }
+    },
+    "sensor": {
+      "next": {
+        "name": "Next collection"
+      },
+      "vegyes": {
+        "name": "General waste"
+      },
+      "szelektiv": {
+        "name": "Recycling"
+      },
+      "zold": {
+        "name": "Garden waste"
+      },
+      "fenyo": {
+        "name": "Christmas tree"
+      },
+      "last_sync": {
+        "name": "Last sync"
+      }
+    }
+  },
+  "issues": {
+    "place_not_found": {
+      "title": "{place} is not in the new waste calendar",
+      "description": "The provider's calendar does not have {place}. It may have been renamed or moved to another district. Check [the calendar]({page}), then delete this place from the integration and add it again. Until then the days already known stay valid."
+    }
+  }
+}

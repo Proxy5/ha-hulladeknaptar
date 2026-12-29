@@ -1,0 +1,34 @@
+"""Names shared by the integration."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+import logging
+
+DOMAIN = "hulladeknaptar"
+LOGGER = logging.getLogger(__package__)
+
+URL = "https://ugyfelszolgalat-vertikalgroup.hu/media/hulladeknaptar/data-{year}.json"
+PAGE = "https://ugyfelszolgalat-vertikalgroup.hu/hulladeknaptar"
+UPDATE_INTERVAL = timedelta(hours=12)
+RETRY_INTERVAL = timedelta(hours=1)  # while the site is not available
+
+CONF_TOWN = "town"
+CONF_STREET = "street"
+CONF_DISTRICT = "district"
+
+CONF_EVENING = "evening"
+CONF_EVENING_TIME = "evening_time"
+CONF_MORNING = "morning"
+CONF_MORNING_TIME = "morning_time"
+CONF_TARGETS = "targets"
+DEFAULT_OPTIONS = {
+    CONF_EVENING: True,
+    CONF_EVENING_TIME: "18:00:00",
+    CONF_MORNING: True,
+    CONF_MORNING_TIME: "04:45:00",
+    CONF_TARGETS: [],
+}
+
+# Our name of each kind and its key in the provider's file
+KINDS = {"vegyes": "v", "szelektiv": "s", "zold": "z", "fenyo": "f"}

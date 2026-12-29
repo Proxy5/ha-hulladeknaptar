@@ -1,0 +1,99 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Település",
+        "description": "A VERTIKAL Group [hulladéknaptárában]({page}) szereplő települések közül választhatsz.",
+        "data": {
+          "town": "Település"
+        }
+      },
+      "street": {
+        "title": "Utca",
+        "description": "{town} több körzetből áll, ezért a szállítási napok utcánként eltérnek.",
+        "data": {
+          "street": "Utca"
+        }
+      },
+      "district": {
+        "title": "Körzet",
+        "description": "{street} több körzethez tartozik. Melyik a tiéd?",
+        "data": {
+          "district": "Körzet"
+        }
+      },
+      "reminders": {
+        "title": "Emlékeztetők",
+        "description": "A kukának a szállítás napján reggel 5:00-ig kint kell lennie.",
+        "data": {
+          "evening": "Emlékeztető előző este",
+          "evening_time": "Esti időpont",
+          "morning": "Emlékeztető a szállítás reggelén",
+          "morning_time": "Reggeli időpont",
+          "targets": "Értesítendő eszközök"
+        },
+        "data_description": {
+          "targets": "Például a telefonod, ha fent van rajta a Home Assistant app. Ha üresen hagyod, az értesítés a Home Assistantban jelenik meg."
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Ez a hely már be van állítva.",
+      "cannot_connect": "A hulladéknaptár most nem tölthető le. Próbáld újra később."
+    },
+    "error": {
+      "not_in_list": "Válassz a listából."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Emlékeztetők",
+        "description": "A kukának a szállítás napján reggel 5:00-ig kint kell lennie.",
+        "data": {
+          "evening": "Emlékeztető előző este",
+          "evening_time": "Esti időpont",
+          "morning": "Emlékeztető a szállítás reggelén",
+          "morning_time": "Reggeli időpont",
+          "targets": "Értesítendő eszközök"
+        },
+        "data_description": {
+          "targets": "Például a telefonod, ha fent van rajta a Home Assistant app. Ha üresen hagyod, az értesítés a Home Assistantban jelenik meg."
+        }
+      }
+    }
+  },
+  "entity": {
+    "calendar": {
+      "collections": {
+        "name": "Szállítások"
+      }
+    },
+    "sensor": {
+      "next": {
+        "name": "Következő szállítás"
+      },
+      "vegyes": {
+        "name": "Vegyes"
+      },
+      "szelektiv": {
+        "name": "Szelektív"
+      },
+      "zold": {
+        "name": "Zöldhulladék"
+      },
+      "fenyo": {
+        "name": "Fenyőfa"
+      },
+      "last_sync": {
+        "name": "Utolsó szinkron"
+      }
+    }
+  },
+  "issues": {
+    "place_not_found": {
+      "title": "{place} nincs benne az új hulladéknaptárban",
+      "description": "A szolgáltató naptárában nem található: {place}. Lehet, hogy átnevezték, vagy új körzetbe került. Nézd meg [a naptárat]({page}), majd töröld az integrációból ezt a helyet, és add hozzá újra. Addig a már ismert napok maradnak érvényben."
+    }
+  }
+}
