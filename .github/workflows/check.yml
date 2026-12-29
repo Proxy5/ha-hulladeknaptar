@@ -15,6 +15,8 @@ jobs:
         with:
           python-version: "3.14"
       - run: pip install -r requirements-test.txt
+      # The test package does not pin this one, but patches what only Home Assistant's own version has
+      - run: pip install "$(grep '^habluetooth==' "$(python -c 'import homeassistant as h; print(h.__path__[0])')/package_constraints.txt")"
       - run: ruff check . && ruff format --check .
       - run: pytest
   hassfest:

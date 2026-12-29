@@ -54,4 +54,7 @@ uv venv --python 3.14 && uv pip install -r requirements-test.txt
 .venv/bin/ruff check . && .venv/bin/ruff format --check . && .venv/bin/pytest
 ```
 
+If the tests stop with an error about `habluetooth`, install the version in Home Assistant's `package_constraints.txt`, as
+[the workflow](.github/workflows/check.yml) does.
+
 The pictures are rendered with Blender: see the head of [`truck.py`](tools/pictures/truck.py).
