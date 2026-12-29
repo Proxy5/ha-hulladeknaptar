@@ -24,7 +24,7 @@ class HulladekEntity(CoordinatorEntity[HulladekCoordinator]):
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},
             name=f"Hulladék {coordinator.place.name}",
-            manufacturer="VERTIKAL Group",
+            manufacturer="tamasmarton",
             entry_type=DeviceEntryType.SERVICE,
             configuration_url=PAGE,
         )
