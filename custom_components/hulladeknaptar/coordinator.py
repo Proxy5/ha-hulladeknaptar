@@ -12,6 +12,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
+from .bill import Bill, summary
 from .const import CONF_DISTRICT, CONF_STREET, CONF_TOWN, DOMAIN, KINDS, LOGGER, PAGE, RETRY_INTERVAL, UPDATE_INTERVAL
 from .schedule import Days, Pickup, Place, PlaceNotFound, pickups
 from .source import async_get_source
@@ -22,6 +23,21 @@ type HulladekConfigEntry = ConfigEntry[HulladekCoordinator]
 def store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
     """The days of a place, for when a newer file does not have it any more."""
     return Store(hass, 1, f"{DOMAIN}.{entry_id}")
+
+
+def bill_store(hass: HomeAssistant, entry_id: str) -> Store[list[dict[str, Any]]]:
+    """The uploaded bills of a place."""
+    return Store(hass, 1, f"{DOMAIN}.{entry_id}.bills")
+
+
+async def async_load_bills(hass: HomeAssistant, entry_id: str) -> list[Bill]:
+    """The uploaded bills of a place, by period."""
+    return [Bill.from_dict(bill) for bill in await bill_store(hass, entry_id).async_load() or []]
+
+
+async def async_save_bills(hass: HomeAssistant, entry_id: str, bills: list[Bill]) -> None:
+    """Keep these bills."""
+    await bill_store(hass, entry_id).async_save([bill.as_dict() for bill in bills])
 
 
 class HulladekCoordinator(DataUpdateCoordinator[Days]):
@@ -36,6 +52,7 @@ class HulladekCoordinator(DataUpdateCoordinator[Days]):
         self.source = async_get_source(hass)
         self._store = store(hass, entry.entry_id)
         self._years: dict[int, Days] = {}
+        self.bills: list[Bill] = []
 
     async def _async_setup(self) -> None:
         saved = await self._store.async_load() or {}
@@ -43,6 +60,7 @@ class HulladekCoordinator(DataUpdateCoordinator[Days]):
             int(year): {kind: [date.fromisoformat(d) for d in dates] for kind, dates in days.items()}
             for year, days in saved.items()
         }
+        self.bills = await async_load_bills(self.hass, self.config_entry.entry_id)
 
     async def _async_update_data(self) -> Days:
         await self.source.async_check()
@@ -55,7 +73,8 @@ class HulladekCoordinator(DataUpdateCoordinator[Days]):
             except PlaceNotFound:  # keep the days we have
                 missing = True
         self._report_missing(missing)
-        self._years = {year: days for year, days in self._years.items() if year >= this_year}
+        # Last year's days are for the bill of its last quarter, which comes in January
+        self._years = {year: days for year, days in self._years.items() if year >= this_year - 1}
         if not self._years and not self.source.available and self.source.last_sync is None:
             raise UpdateFailed("The calendar is not available and there is no saved copy")
         saved = {
@@ -79,6 +98,11 @@ class HulladekCoordinator(DataUpdateCoordinator[Days]):
             translation_key="place_not_found",
             translation_placeholders={"place": self.place.name, "page": PAGE},
         )
+
+    @property
+    def bill_summary(self) -> dict[str, Any] | None:
+        """The coming bill and the known ones; None without a bill."""
+        return summary(self.bills, self.data, dt_util.now().date())
 
     @property
     def next_pickup(self) -> Pickup | None:

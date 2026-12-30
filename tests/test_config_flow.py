@@ -67,6 +67,7 @@ async def test_twice(hass, source):
 async def test_options(hass, source, entry):
     assert await hass.config_entries.async_setup(entry.entry_id)
     result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "reminders"})
     changed = {**REMINDERS, "morning_time": "06:00:00", "targets": ["notify.phone"]}
     result = await hass.config_entries.options.async_configure(result["flow_id"], changed)
     assert result["type"] is FlowResultType.CREATE_ENTRY

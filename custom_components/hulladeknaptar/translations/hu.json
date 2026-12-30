@@ -48,6 +48,14 @@
   "options": {
     "step": {
       "init": {
+        "title": "Hulladéknaptár",
+        "menu_options": {
+          "reminders": "Emlékeztetők",
+          "bill": "Számla feltöltése",
+          "delete_bills": "Számlák törlése"
+        }
+      },
+      "reminders": {
         "title": "Emlékeztetők",
         "description": "A kukának a szállítás napján reggel 5:00-ig kint kell lennie.",
         "data": {
@@ -60,7 +68,45 @@
         "data_description": {
           "targets": "Például a telefonod, ha fent van rajta a Home Assistant app. Ha üresen hagyod, az értesítés a Home Assistantban jelenik meg."
         }
+      },
+      "bill": {
+        "title": "Számla feltöltése",
+        "description": "A MOHU hulladékszállítási számlája, az eredeti PDF. A Home Assistant helyben olvassa ki, utána törli a fájlt. Név, cím és ügyfélazonosító nem kerül mentésre.",
+        "data": {
+          "bill": "Számla (PDF)"
+        }
+      },
+      "confirm": {
+        "title": "Jól olvastam ki?",
+        "description": "**Időszak:** {period}\n\n**Ürítés:** {count} × {litres} liter, nettó {price} Ft/ürítés\n\n**Számla összege:** {gross}\n\n**Fizetendő:** {payable}, határidő: {due}\n\nHa erre az időszakra már van számla, ez lép a helyére."
+      },
+      "saved": {
+        "title": "Elmentve",
+        "menu_options": {
+          "bill": "Még egy számla feltöltése",
+          "finish": "Kész"
+        }
+      },
+      "delete_bills": {
+        "title": "Számlák törlése",
+        "description": "Csak a Home Assistantból törli a kiválasztott számlákat. Ha egy sem marad, a várható számla szenzora is megszűnik.",
+        "data": {
+          "bills": "Törlendő számlák"
+        }
       }
+    },
+    "abort": {
+      "bills_saved": "A számlákat elmentettem.",
+      "bills_deleted": "A kiválasztott számlákat töröltem."
+    },
+    "error": {
+      "bill_not_pdf": "Ez a fájl nem olvasható PDF.",
+      "bill_other": "Ez nem MOHU hulladékszállítási számla, vagy szkennelt kép. Az eredeti, letöltött PDF kell.",
+      "bill_unknown": "Ennek a számlának az elrendezését nem ismerem, ezért nem mentettem el.",
+      "bill_items": "A számlán olyan tétel van, amit még nem ismerek (például több kuka vagy más díj), ezért nem mentettem el.",
+      "bill_sums": "A számla összegei nem jönnek ki a tételekből, ezért nem mentettem el.",
+      "bill_town": "Ez a számla másik településre szól.",
+      "upload_failed": "A feltöltött fájl már nem érhető el. Töltsd fel újra."
     }
   },
   "entity": {
@@ -84,6 +130,9 @@
       },
       "fenyo": {
         "name": "Fenyőfa"
+      },
+      "bill": {
+        "name": "Várható számla"
       },
       "last_sync": {
         "name": "Utolsó szinkron"

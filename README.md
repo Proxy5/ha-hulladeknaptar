@@ -1,7 +1,8 @@
 # Hulladéknaptár – Home Assistant
 
 A [VERTIKAL Group hulladéknaptára](https://ugyfelszolgalat-vertikalgroup.hu/hulladeknaptar) (MOHU) a Home Assistantban: mikor
-és mit visznek legközelebb, emlékeztetővel és kártyával.
+és mit visznek legközelebb, emlékeztetővel és kártyával. Ha feltöltöd a
+MOHU számládat, azt is megmutatja, mennyi lesz a következő.
 
 ![A kártya sötét és világos témával](docs/card.webp)
 
@@ -20,7 +21,7 @@ Sződ, Sződliget, Törökbálint, Vác, Vácduka, Vácegres, Váchartyán, Vác
    Őrbottyánban, Törökbálinton, Vácon és Veresegyházon az utcát is), majd az emlékeztetőket.
 4. Frissítsd az oldalt, és add hozzá az irányítópulthoz a *Hulladéknaptár* kártyát.
 
-Több helyet is felvehetsz. Az emlékeztetők később az integráció *Beállítás* gombjával módosíthatók.
+Több helyet is felvehetsz. Az emlékeztetők később az integráció *Beállítás* gombjával, az *Emlékeztetők* pontban módosíthatók.
 
 ## Mit ad?
 
@@ -28,6 +29,7 @@ Több helyet is felvehetsz. Az emlékeztetők később az integráció *Beállí
 - **Naptár** a szállítási napokkal.
 - **Emlékeztetők:** előző este (18:00) és a szállítás reggelén (4:45), a kiválasztott eszközökre. Eszköz nélkül a Home
   Assistantban jelenik meg az értesítés.
+- **Várható számla**, ha feltöltöttél legalább egy számlát: [lásd lent](#számlák).
 - **Kártya**, külön telepítés nélkül. Yamlben:
 
 ```yaml
@@ -35,8 +37,73 @@ type: custom:hulladeknaptar-card
 entity: sensor.hulladek_erdokertes_kovetkezo_szallitas
 show_picture: true # kép
 show_list: true # fajtánkénti napok
+show_bill: true # várható számla (csak ha van feltöltött számla)
 picture_mode: auto # auto (a témához igazodik) | sun (napállás szerint) | day | night
 ```
+
+## Számlák
+
+A számlák feltöltése nem kötelező: nélküle minden más ugyanúgy működik.
+
+### Feltöltés
+
+Adminisztrátori jogú Home Assistant-felhasználó kell hozzá.
+
+1. Töltsd le a hulladékszállítási számládat **eredeti PDF-ben** (például a Díjnetről). Fotó vagy szkennelt kép nem jó.
+2. *Beállítások → Eszközök és szolgáltatások → Hulladéknaptár*, majd a helyednél a *Beállítás* gomb → **Számla feltöltése**.
+3. Válaszd ki a PDF-et, és nyomd meg a *Küldés* gombot.
+4. Ellenőrizd, amit kiolvasott: időszak, ürítések száma, összeg, határidő. A *Küldés* gombbal mented el; ha bezárod az
+   ablakot, nem ment semmit.
+5. Ha van még számlád, válaszd a **Még egy számla feltöltése** pontot, különben a **Kész**-t.
+
+Egy számla is elég, a sorrend mindegy. Ha egy időszakhoz újra feltöltesz számlát, az lép a régi helyére.
+
+**Mikor töltsd fel a következőt?** Amikor megjön, negyedévente. Az új egységárat csak az új számlából tudja meg. Érdemes a
+januárit is feltölteni: ha benne van az éves hulladéknaptár, abból megjegyzi, melyik nap viszik a vegyes hulladékot, és ezt
+használja, ha annak az évnek a naptára már nem tölthető le.
+
+**Törlés:** *Beállítás → Számlák törlése*. Az utolsó számla törlésével a szenzor is megszűnik.
+
+### Mit mutat?
+
+A várható összeg: a negyedév vegyeshulladék-szállításai × az utolsó számla egységára + áfa, egész forintra kerekítve.
+
+A **Várható számla** szenzor értéke a folyó negyedév várható összege. Attribútumai saját kártyához vagy automatizáláshoz:
+
+| Attribútum | Jelentése |
+|---|---|
+| `period` | A folyó negyedév: `from`, `to`, `count` (összes ürítés), `done` (eddigi ürítések, a mai nélkül), `expected` (Ft) |
+| `waiting` | A lezárult negyedévek, amelyekhez még nincs számla (legfeljebb az utolsó négy) |
+| `last_bill` | Az utolsó számla: időszak, `count`, `calendar_count`, `gross`, `payable`, `due`, `savings` (rezsimegtakarítás) |
+| `bills` | Az utolsó nyolc számla |
+| `litres`, `unit_price` | A kuka mérete és a nettó egységár az utolsó számlán |
+| `previous_unit_price` | Az előző egységár, ha az utolsó számlán megváltozott |
+
+A kártyán ugyanez látható: a várható összeg, az eddigi ürítések és a számlára váró negyedévek. Ha az utolsó számlán más az
+ürítések száma (`count`), mint a naptárban (`calendar_count`), azt is kiírja.
+
+Amit nem tud: hogy a kukát valóban kiürítették-e, és hogy a számlát befizetted-e.
+
+### Adatvédelem
+
+A számlát a saját Home Assistantod olvassa ki, nem küldi el sehova, és a PDF-et utána törli. Csak az időszakot, a dátumokat, a
+kuka méretét, az ürítések számát, az összegeket és az éves naptár vegyes hulladékos napját menti. Nevet, címet, számlaszámot és
+ügyfélazonosítót nem.
+
+### Ha nem fogadja el a számlát
+
+Amit nem ért biztosan, azt nem menti el.
+
+| Üzenet | Mit tehetsz? |
+|---|---|
+| *nem olvasható PDF* | Töltsd le újra a számlát; lehet, hogy sérült vagy jelszavas a fájl |
+| *nem MOHU hulladékszállítási számla, vagy szkennelt kép* | Az eredeti PDF kell, nem fotó vagy szkennelt példány |
+| *másik településre szól* | Annál a helynél töltsd fel, amelyikhez a számla tartozik |
+| *olyan tétel van, amit még nem ismerek* | Egyelőre egy kukát és heti egy ürítést ismer, más díj nélkül |
+| *az elrendezését nem ismerem*, *az összegei nem jönnek ki* | Nyiss egy [hibajegyet](https://github.com/tamasmarton/ha-hulladeknaptar/issues), de a számlát ne csatold: személyes adat van rajta |
+
+A felismerés erdőkertesi, 120 literes kukáról szóló számlákkal készült. Ha a *Várható számla* értéke „ismeretlen”, a folyó
+negyedévhez nincs naptár.
 
 ## Ha a forrás nem érhető el
 

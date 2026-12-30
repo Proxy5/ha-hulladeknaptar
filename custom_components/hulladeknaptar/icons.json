@@ -3,6 +3,7 @@
     "calendar": { "collections": { "default": "mdi:calendar-month" } },
     "sensor": {
       "next": { "default": "mdi:trash-can-outline" },
+      "bill": { "default": "mdi:cash-clock" },
       "last_sync": { "default": "mdi:cloud-sync-outline" },
       "vegyes": { "default": "mdi:trash-can" },
       "szelektiv": { "default": "mdi:recycle" },

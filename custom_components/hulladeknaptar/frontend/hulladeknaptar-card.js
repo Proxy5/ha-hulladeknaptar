@@ -29,6 +29,12 @@ const TEXT = {
     entity: "Szállítási hely",
     picture: "Kép",
     list: "Fajtánkénti napok",
+    bill: "Várható számla (ha töltöttél fel számlát)",
+    expected: "Várható számla",
+    done: (n, all) => `${n} / ${all} ürítés`,
+    unknown: "ehhez az időszakhoz nincs naptár",
+    waiting: "számlára vár",
+    differs: (billed, known) => `Az utolsó számlán ${billed} ürítés van, a naptárban ${known}`,
     mode: "Kép megvilágítása",
     auto: "A témához igazodik",
     day: "Nappali",
@@ -51,6 +57,12 @@ const TEXT = {
     entity: "Place",
     picture: "Picture",
     list: "Days of each kind",
+    bill: "Expected bill (if you uploaded one)",
+    expected: "Expected bill",
+    done: (n, all) => `${n} of ${all} collections`,
+    unknown: "no calendar for this period",
+    waiting: "waiting for the bill",
+    differs: (billed, known) => `The last bill has ${billed} collections, the calendar ${known}`,
     mode: "Light of the picture",
     auto: "Follow the theme",
     day: "Day",
@@ -91,6 +103,13 @@ const STYLE = `
   .next .name, .next .date b { font-weight: 700; }
   .date { text-align: right; font-size: 13px; line-height: 18px; color: var(--secondary-text-color); }
   .date b { font-size: 14px; font-weight: 400; color: var(--primary-text-color); }
+  .bill { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--divider-color); }
+  .bill .row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 13px; line-height: 20px;
+    color: var(--secondary-text-color); }
+  .bill .row b { font-size: 16px; color: var(--primary-text-color); }
+  .bill .bar { height: 6px; margin: 6px 0; border-radius: 3px; overflow: hidden; background: var(--divider-color); }
+  .bill .bar div { height: 100%; background: var(--primary-color); }
+  .bill .differs { font-size: 13px; line-height: 18px; margin-top: 4px; color: var(--primary-text-color); }
   .offline { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 8px 12px; border-radius: 10px;
     font-size: 13px; line-height: 18px; --mdc-icon-size: 20px; color: var(--primary-text-color);
     background: color-mix(in srgb, var(--warning-color, #ffa600) 18%, transparent); }
@@ -114,7 +133,7 @@ class HulladeknaptarCard extends HTMLElement {
 
   static getConfigForm() {
     const t = TEXT[text(document.querySelector("home-assistant")?.hass?.locale?.language)];
-    const labels = { entity: t.entity, show_picture: t.picture, show_list: t.list, picture_mode: t.mode };
+    const labels = { entity: t.entity, show_picture: t.picture, show_list: t.list, show_bill: t.bill, picture_mode: t.mode };
     return {
       schema: [
         {
@@ -124,6 +143,7 @@ class HulladeknaptarCard extends HTMLElement {
         },
         { name: "show_picture", default: true, selector: { boolean: {} } },
         { name: "show_list", default: true, selector: { boolean: {} } },
+        { name: "show_bill", default: true, selector: { boolean: {} } },
         {
           name: "picture_mode",
           default: "auto",
@@ -137,7 +157,7 @@ class HulladeknaptarCard extends HTMLElement {
 
   setConfig(config) {
     if (!config || typeof config !== "object") throw new Error("Invalid configuration");
-    this._config = { show_picture: true, show_list: true, picture_mode: "auto", ...config };
+    this._config = { show_picture: true, show_list: true, show_bill: true, picture_mode: "auto", ...config };
     this._drawn = undefined;
     this._draw();
   }
@@ -168,7 +188,8 @@ class HulladeknaptarCard extends HTMLElement {
     const language = this._hass.locale?.language ?? this._hass.language;
     const sun = this._hass.states["sun.sun"]?.state === "below_horizon" ? "night" : "day";
     const mode = { auto: dark ? "night" : "day", sun }[this._config.picture_mode] ?? this._config.picture_mode;
-    const drawn = [state, dark, language, mode];
+    const bill = this._config.show_bill ? this._billState() : undefined;
+    const drawn = [state, dark, language, mode, bill];
     if (this._drawn?.every((value, i) => value === drawn[i])) return;
     this._drawn = drawn;
 
@@ -206,6 +227,7 @@ class HulladeknaptarCard extends HTMLElement {
     }
     // Below everything else: the days on the card then come from the saved copy
     const footer = () => {
+      this._drawBill(card, bill, t, language);
       if (state.attributes.source_available !== false) return;
       const last = state.attributes.last_sync;
       const when =
@@ -269,6 +291,46 @@ class HulladeknaptarCard extends HTMLElement {
     }
     card.append(list);
     footer();
+  }
+
+  // The sensor of the expected bill of the same place. There is none until a bill is uploaded
+  _billState() {
+    const entities = this._hass.entities ?? {};
+    const device = entities[this._config.entity]?.device_id;
+    const id = Object.keys(entities).find(
+      (key) => device && entities[key].device_id === device && entities[key].translation_key === "bill",
+    );
+    return this._hass.states[id];
+  }
+
+  _drawBill(card, bill, t, language) {
+    const { period, waiting = [], last_bill: last } = bill?.attributes ?? {};
+    if (!last) return;
+    const forint = (n) => `${new Intl.NumberFormat(language).format(n)} Ft`;
+    const month = (iso) => new Intl.DateTimeFormat(language, { month: "short", timeZone: "UTC" }).format(utc(iso));
+    const months = (p) => `${month(p.from)} – ${month(p.to)}`;
+    const box = el("div", "bill");
+    const row = (left, right, tag = "span") => {
+      const line = el("div", "row");
+      line.append(el("span", "", left), el(tag, "", right));
+      box.append(line);
+    };
+    if (period) {
+      const known = period.expected !== null;
+      row(`${t.expected} · ${months(period)}`, known ? forint(period.expected) : "–", "b");
+      if (known) {
+        const bar = el("div", "bar");
+        const fill = el("div");
+        fill.style.width = `${period.count ? Math.min(100, (period.done / period.count) * 100) : 0}%`;
+        bar.append(fill);
+        box.append(bar);
+      }
+      row(known ? t.done(period.done, period.count) : t.unknown, "");
+    }
+    for (const p of waiting) row(`${months(p)} · ${t.waiting}`, p.expected === null ? "–" : forint(p.expected));
+    if (last.calendar_count !== null && last.calendar_count !== last.count)
+      box.append(el("div", "differs", t.differs(last.count, last.calendar_count)));
+    card.append(box);
   }
 
   _moreInfo() {
