@@ -17,6 +17,9 @@ CONF_TOWN = "town"
 CONF_STREET = "street"
 CONF_DISTRICT = "district"
 
+CONF_BILL = "bill"
+CONF_BILLS = "bills"
+
 CONF_EVENING = "evening"
 CONF_EVENING_TIME = "evening_time"
 CONF_MORNING = "morning"

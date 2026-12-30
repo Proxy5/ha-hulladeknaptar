@@ -1,3 +1,4 @@
 pytest-homeassistant-custom-component
 colorlog
 ruff
+pypdf==7.4.2

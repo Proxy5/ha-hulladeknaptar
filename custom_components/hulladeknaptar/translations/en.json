@@ -48,6 +48,14 @@
   "options": {
     "step": {
       "init": {
+        "title": "Waste calendar",
+        "menu_options": {
+          "reminders": "Reminders",
+          "bill": "Upload a bill",
+          "delete_bills": "Delete bills"
+        }
+      },
+      "reminders": {
         "title": "Reminders",
         "description": "The bin has to be out by 5:00 on the day of the collection.",
         "data": {
@@ -60,7 +68,45 @@
         "data_description": {
           "targets": "For example your phone with the Home Assistant app. Without one the notification is shown in Home Assistant."
         }
+      },
+      "bill": {
+        "title": "Upload a bill",
+        "description": "The waste collection bill of MOHU, the original PDF. Home Assistant reads it locally, then deletes the file. Names, addresses and customer numbers are not saved.",
+        "data": {
+          "bill": "Bill (PDF)"
+        }
+      },
+      "confirm": {
+        "title": "Is this right?",
+        "description": "**Period:** {period}\n\n**Collections:** {count} × {litres} litres, {price} Ft each without VAT\n\n**Total of the bill:** {gross}\n\n**To pay:** {payable}, due on {due}\n\nA bill already saved for this period is replaced."
+      },
+      "saved": {
+        "title": "Saved",
+        "menu_options": {
+          "bill": "Upload another bill",
+          "finish": "Done"
+        }
+      },
+      "delete_bills": {
+        "title": "Delete bills",
+        "description": "The chosen bills are deleted from Home Assistant only. When none is left, the sensor of the expected bill goes too.",
+        "data": {
+          "bills": "Bills to delete"
+        }
       }
+    },
+    "abort": {
+      "bills_saved": "The bills are saved.",
+      "bills_deleted": "The chosen bills are deleted."
+    },
+    "error": {
+      "bill_not_pdf": "This file is not a readable PDF.",
+      "bill_other": "This is not a waste collection bill of MOHU, or it is a scanned picture. The original, downloaded PDF is needed.",
+      "bill_unknown": "The layout of this bill is not known, so it was not saved.",
+      "bill_items": "The bill has an item that is not known yet (for example several bins or another fee), so it was not saved.",
+      "bill_sums": "The sums of the bill do not follow from its items, so it was not saved.",
+      "bill_town": "This bill is for another town.",
+      "upload_failed": "The uploaded file is not there any more. Upload it again."
     }
   },
   "entity": {
@@ -84,6 +130,9 @@
       },
       "fenyo": {
         "name": "Christmas tree"
+      },
+      "bill": {
+        "name": "Expected bill"
       },
       "last_sync": {
         "name": "Last sync"

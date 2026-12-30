@@ -6,19 +6,26 @@ from typing import Any
 
 import voluptuous as vol
 
+from homeassistant.components.file_upload import process_uploaded_file
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlowWithReload
-from homeassistant.core import callback
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.selector import (
     BooleanSelector,
     EntitySelector,
     EntitySelectorConfig,
+    FileSelector,
+    FileSelectorConfig,
+    SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
     TimeSelector,
 )
 
+from .bill import Bill, BillError, add_bill, read_pdf
 from .const import (
+    CONF_BILL,
+    CONF_BILLS,
     CONF_DISTRICT,
     CONF_EVENING,
     CONF_EVENING_TIME,
@@ -31,6 +38,7 @@ from .const import (
     DOMAIN,
     PAGE,
 )
+from .coordinator import async_load_bills, async_save_bills
 from .schedule import Place, YearFile
 from .source import async_get_source
 
@@ -149,12 +157,96 @@ class HulladekConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
 
+def _read_upload(hass: HomeAssistant, file_id: str, town: str) -> Bill:
+    """Read the uploaded bill; Home Assistant deletes the PDF at the end."""
+    with process_uploaded_file(hass, file_id) as path:
+        return read_pdf(path, town)
+
+
+def _forint(amount: int) -> str:
+    return f"{amount:,}\u00a0Ft".replace(",", "\u00a0")
+
+
 class OptionsFlow(OptionsFlowWithReload):
-    """Change the reminders."""
+    """Change the reminders, add and delete bills."""
+
+    _bill: Bill
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """What to do."""
+        bills = await async_load_bills(self.hass, self.config_entry.entry_id)
+        return self.async_show_menu(step_id="init", menu_options=["reminders", "bill", *(["delete_bills"] if bills else [])])
+
+    async def async_step_reminders(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """When and where to remind."""
         if user_input is not None:
             return self.async_create_entry(data={CONF_TARGETS: [], **user_input})
         current = {**DEFAULT_OPTIONS, **self.config_entry.options}
-        return self.async_show_form(step_id="init", data_schema=self.add_suggested_values_to_schema(REMINDERS, current))
+        return self.async_show_form(step_id="reminders", data_schema=self.add_suggested_values_to_schema(REMINDERS, current))
+
+    async def async_step_bill(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Choose the PDF."""
+        errors = {}
+        if user_input is not None:
+            town = self.config_entry.data[CONF_TOWN]
+            try:
+                self._bill = await self.hass.async_add_executor_job(_read_upload, self.hass, user_input[CONF_BILL], town)
+            except BillError as err:
+                errors[CONF_BILL] = err.key
+            except ValueError:  # the uploaded file is not there any more
+                errors[CONF_BILL] = "upload_failed"
+            else:
+                return await self.async_step_confirm()
+        return self.async_show_form(
+            step_id="bill",
+            data_schema=vol.Schema({vol.Required(CONF_BILL): FileSelector(FileSelectorConfig(accept=".pdf,application/pdf"))}),
+            errors=errors,
+        )
+
+    async def async_step_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Show what was read, and save it."""
+        bill = self._bill
+        if user_input is not None:
+            entry_id = self.config_entry.entry_id
+            await async_save_bills(self.hass, entry_id, add_bill(await async_load_bills(self.hass, entry_id), bill))
+            self.hass.config_entries.async_schedule_reload(entry_id)
+            return await self.async_step_saved()
+        return self.async_show_form(
+            step_id="confirm",
+            data_schema=vol.Schema({}),
+            description_placeholders={
+                "period": f"{bill.start} – {bill.end}",
+                "count": str(bill.count),
+                "litres": str(bill.litres),
+                "price": bill.unit_price.replace(".", ","),
+                "gross": _forint(bill.gross),
+                "payable": _forint(bill.payable),
+                "due": str(bill.due),
+            },
+        )
+
+    async def async_step_saved(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Go on with the next bill, or finish."""
+        return self.async_show_menu(step_id="saved", menu_options=["bill", "finish"])
+
+    async def async_step_finish(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """The bills are saved already."""
+        return self.async_abort(reason="bills_saved")
+
+    async def async_step_delete_bills(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Choose the bills to delete."""
+        entry_id = self.config_entry.entry_id
+        bills = await async_load_bills(self.hass, entry_id)
+        if user_input is not None:
+            chosen = user_input.get(CONF_BILLS, [])
+            await async_save_bills(self.hass, entry_id, [b for b in bills if b.start.isoformat() not in chosen])
+            self.hass.config_entries.async_schedule_reload(entry_id)
+            return self.async_abort(reason="bills_deleted")
+        options = [
+            SelectOptionDict(value=b.start.isoformat(), label=f"{b.start} – {b.end} · {_forint(b.gross)}")
+            for b in reversed(bills)
+        ]
+        config = SelectSelectorConfig(options=options, multiple=True, mode=SelectSelectorMode.LIST)
+        return self.async_show_form(
+            step_id="delete_bills", data_schema=vol.Schema({vol.Optional(CONF_BILLS): SelectSelector(config)})
+        )

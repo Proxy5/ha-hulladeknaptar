@@ -8,10 +8,11 @@ from typing import Any
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
-from .const import KINDS
+from .const import DOMAIN, KINDS
 from .coordinator import HulladekConfigEntry
 from .entity import HulladekEntity
 from .schedule import next_of_kind
@@ -26,6 +27,11 @@ async def async_setup_entry(
     coordinator = entry.runtime_data
     kinds = [KindSensor(coordinator, kind) for kind in KINDS]
     async_add_entities([NextSensor(coordinator, "next"), *kinds, SyncSensor(coordinator, "last_sync")])
+    # Only for those who upload their bills
+    if coordinator.bills:
+        async_add_entities([BillSensor(coordinator, "bill")])
+    elif entity_id := (registry := er.async_get(hass)).async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_bill"):
+        registry.async_remove(entity_id)
 
 
 class NextSensor(HulladekEntity, SensorEntity):
@@ -62,6 +68,25 @@ class KindSensor(HulladekEntity, SensorEntity):
     def native_value(self) -> date | None:
         """The day."""
         return next_of_kind(self.coordinator.data, self._attr_translation_key, dt_util.now().date())
+
+
+class BillSensor(HulladekEntity, SensorEntity):
+    """The expected bill of the current period. The card reads its attributes."""
+
+    _attr_device_class = SensorDeviceClass.MONETARY
+    _attr_native_unit_of_measurement = "HUF"
+    _attr_suggested_display_precision = 0
+
+    @property
+    def native_value(self) -> int | None:
+        """The amount to pay."""
+        summary = self.coordinator.bill_summary
+        return summary["period"]["expected"] if summary and summary["period"] else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """The period, the periods waiting for their bill, and the last bills."""
+        return self.coordinator.bill_summary or {}
 
 
 class SyncSensor(HulladekEntity, SensorEntity):

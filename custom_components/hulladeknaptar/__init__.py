@@ -15,7 +15,7 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
 from .const import DOMAIN
-from .coordinator import HulladekConfigEntry, HulladekCoordinator, store
+from .coordinator import HulladekConfigEntry, HulladekCoordinator, bill_store, store
 from .reminder import async_setup_reminders
 from .source import KEY, async_get_source
 
@@ -55,6 +55,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: HulladekConfigEntry) ->
 async def async_remove_entry(hass: HomeAssistant, entry: HulladekConfigEntry) -> None:
     """Remove what is left of a place."""
     await store(hass, entry.entry_id).async_remove()
+    await bill_store(hass, entry.entry_id).async_remove()
     if not hass.config_entries.async_entries(DOMAIN):
         await async_get_source(hass).async_remove()
         hass.data.pop(KEY)
